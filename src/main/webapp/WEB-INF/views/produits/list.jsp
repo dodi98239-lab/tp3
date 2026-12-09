@@ -20,6 +20,19 @@
 
     <p><a href="${ctx}/produits?action=new">Ajouter un produit</a></p>
 
+    <%-- Recherche par nom + tri (GET : l'URL peut être rechargée ou partagée) --%>
+    <form method="get" action="${ctx}/produits">
+        <input type="text" name="q" value="<c:out value='${q}'/>" placeholder="Rechercher un nom">
+        <select name="tri">
+            <option value="nom" ${tri == 'nom' or empty tri ? 'selected' : ''}>Nom</option>
+            <option value="prix" ${tri == 'prix' ? 'selected' : ''}>Prix croissant</option>
+            <option value="prix_desc" ${tri == 'prix_desc' ? 'selected' : ''}>Prix décroissant</option>
+            <option value="stock" ${tri == 'stock' ? 'selected' : ''}>Stock</option>
+        </select>
+        <button type="submit">Rechercher</button>
+        <a href="${ctx}/produits">Réinitialiser</a>
+    </form>
+
     <c:if test="${empty produits}">
         <p>Aucun produit</p>
     </c:if>
