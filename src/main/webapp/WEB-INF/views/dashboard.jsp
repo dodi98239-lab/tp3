@@ -14,6 +14,7 @@
 
     <ul>
         <li><a href="${ctx}/produits">Gestion des produits</a></li>
+        <li><a href="${ctx}/panier">Mon panier</a></li>
         <li><a href="${ctx}/logout">Déconnexion</a></li>
     </ul>
 </body>

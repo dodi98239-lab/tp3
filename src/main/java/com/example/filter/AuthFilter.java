@@ -12,7 +12,7 @@ import jakarta.servlet.http.HttpServletRequest;
 import jakarta.servlet.http.HttpServletResponse;
 import jakarta.servlet.http.HttpSession;
 
-@WebFilter(urlPatterns = {"/dashboard", "/produits", "/produits/*", "/ventes"})
+@WebFilter(urlPatterns = {"/dashboard", "/produits", "/produits/*", "/ventes", "/panier"})
 public class AuthFilter implements Filter {
 
     @Override

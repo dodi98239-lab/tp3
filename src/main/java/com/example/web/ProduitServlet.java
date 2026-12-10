@@ -5,29 +5,31 @@ import java.math.BigDecimal;
 import java.util.LinkedHashMap;
 import java.util.Map;
 
-import com.example.dao.ContrainteException;
-import com.example.dao.ProduitDao;
 import com.example.model.Produit;
+import com.example.service.CatalogueService;
+import com.example.service.RegleMetierException;
 
+import jakarta.ejb.EJB;
 import jakarta.servlet.ServletException;
 import jakarta.servlet.annotation.WebServlet;
 import jakarta.servlet.http.HttpServlet;
 import jakarta.servlet.http.HttpServletRequest;
 import jakarta.servlet.http.HttpServletResponse;
 
+/**
+ * Contrôleur des produits : n'utilise plus que CatalogueService (injecté par le conteneur).
+ * Il garde le contrôle de FORMAT des champs ; les règles MÉTIER sont dans le service.
+ */
 @WebServlet("/produits")
 public class ProduitServlet extends HttpServlet {
+
+    private static final long serialVersionUID = 1L;
 
     private static final String VUE_LISTE = "/WEB-INF/views/produits/list.jsp";
     private static final String VUE_FORM = "/WEB-INF/views/produits/form.jsp";
 
-    private ProduitDao dao;
-
-    @Override
-    public void init() {
-        // Le DAO créé par AppInitListener
-        dao = (ProduitDao) getServletContext().getAttribute("produitDao");
-    }
+    @EJB
+    private CatalogueService catalogue;
 
     @Override
     protected void doGet(HttpServletRequest req, HttpServletResponse resp)
@@ -35,12 +37,10 @@ public class ProduitServlet extends HttpServlet {
         String action = req.getParameter("action");
 
         if ("new".equals(action)) {
-            // Formulaire vide
             req.setAttribute("produit", new Produit());
             req.getRequestDispatcher(VUE_FORM).forward(req, resp);
 
         } else if ("edit".equals(action)) {
-            // Formulaire pré-rempli, ou 404 si l'id est invalide ou inconnu
             Produit produit = trouver(req.getParameter("id"));
             if (produit == null) {
                 resp.sendError(HttpServletResponse.SC_NOT_FOUND);
@@ -50,10 +50,9 @@ public class ProduitServlet extends HttpServlet {
             req.getRequestDispatcher(VUE_FORM).forward(req, resp);
 
         } else {
-            // Liste : recherche par nom + tri (q et tri peuvent être absents)
             String q = req.getParameter("q");
             String tri = req.getParameter("tri");
-            req.setAttribute("produits", dao.rechercher(q, tri));
+            req.setAttribute("produits", catalogue.lister(q, tri));
             req.setAttribute("q", q);
             req.setAttribute("tri", tri);
             req.getRequestDispatcher(VUE_LISTE).forward(req, resp);
@@ -80,12 +79,11 @@ public class ProduitServlet extends HttpServlet {
             return;
         }
         try {
-            dao.supprimer(produit.getId());
+            catalogue.supprimer(produit.getId());
             req.getSession().setAttribute("flash", "Produit « " + produit.getNom() + " » supprimé.");
-        } catch (ContrainteException e) {
-            // Produit déjà vendu (clé étrangère) : message clair au lieu d'une page d'exception
-            req.getSession().setAttribute("flashErreur",
-                    "Impossible de supprimer « " + produit.getNom() + " » : ce produit a déjà été vendu.");
+        } catch (RegleMetierException e) {
+            // Refus métier (produit déjà vendu) : message clair, rien n'est supprimé
+            req.getSession().setAttribute("flashErreur", e.getMessage());
         }
         resp.sendRedirect(req.getContextPath() + "/produits");
     }
@@ -102,13 +100,13 @@ public class ProduitServlet extends HttpServlet {
         Long id = null;
         if (!idParam.isEmpty()) {
             id = parseId(idParam);
-            if (id == null || dao.trouverParId(id).isEmpty()) {
+            if (id == null || catalogue.trouver(id).isEmpty()) {
                 resp.sendError(HttpServletResponse.SC_NOT_FOUND);
                 return;
             }
         }
 
-        // ----- Validation -----
+        // ----- Contrôle de format des champs -----
         Map<String, String> erreurs = new LinkedHashMap<>();
 
         if (nom.isEmpty()) {
@@ -147,10 +145,7 @@ public class ProduitServlet extends HttpServlet {
             erreurs.put("description", "La description ne doit pas dépasser 255 caractères.");
         }
 
-        // ----- Erreurs : on ré-affiche le formulaire (forward) -----
         if (!erreurs.isEmpty()) {
-            // On renvoie les valeurs telles qu'elles ont été saisies (ex. prix "abc").
-            // Pour la JSP, ${produit.nom} fonctionne aussi bien sur une Map que sur un Produit.
             Map<String, String> saisie = new LinkedHashMap<>();
             saisie.put("id", idParam);
             saisie.put("nom", nom);
@@ -164,31 +159,26 @@ public class ProduitServlet extends HttpServlet {
             return;
         }
 
-        // ----- OK : enregistrer, message flash, redirect (pattern PRG) -----
-        Produit produit = new Produit(id, nom, description, prix, stock);
-        if (id == null) {
-            dao.creer(produit);      // nouveau produit : l'id est attribué par le DAO
-        } else {
-            dao.modifier(produit);   // produit existant
+        // ----- OK : le service crée (id null) ou modifie, puis PRG -----
+        try {
+            catalogue.enregistrer(new Produit(id, nom, description, prix, stock));
+            req.getSession().setAttribute("flash", "Produit « " + nom + " » enregistré.");
+        } catch (RegleMetierException e) {
+            req.getSession().setAttribute("flashErreur", e.getMessage());
         }
-        req.getSession().setAttribute("flash", "Produit « " + nom + " » enregistré.");
         resp.sendRedirect(req.getContextPath() + "/produits");
     }
 
     // Produit correspondant au paramètre id, ou null (id absent, invalide ou inconnu)
     private Produit trouver(String idParam) {
         Long id = parseId(idParam);
-        if (id == null) {
-            return null;
-        }
-        return dao.trouverParId(id).orElse(null);
+        return (id == null) ? null : catalogue.trouver(id).orElse(null);
     }
 
     private static String nettoyer(String s) {
         return (s == null) ? "" : s.trim();
     }
 
-    // Retourne null si l'id est absent ou n'est pas un nombre
     private static Long parseId(String s) {
         try {
             return (s == null) ? null : Long.valueOf(s.trim());

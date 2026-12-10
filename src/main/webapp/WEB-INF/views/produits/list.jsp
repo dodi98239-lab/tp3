@@ -25,7 +25,8 @@
     </c:if>
 
     <p><a href="${ctx}/produits?action=new">Ajouter un produit</a>
-       | <a href="${ctx}/ventes">Historique des ventes</a></p>
+       | <a href="${ctx}/ventes">Historique des ventes</a>
+       | <a href="${ctx}/panier">Mon panier</a></p>
 
     <%-- Recherche par nom + tri (GET : l'URL peut être rechargée ou partagée) --%>
     <form method="get" action="${ctx}/produits">
@@ -46,7 +47,7 @@
 
     <c:if test="${not empty produits}">
         <table border="1" cellpadding="5">
-            <tr><th>Nom</th><th>Description</th><th>Prix</th><th>Stock</th><th>Actions</th><th>Vendre</th></tr>
+            <tr><th>Nom</th><th>Description</th><th>Prix</th><th>Stock</th><th>Actions</th><th>Vendre</th><th>Panier</th></tr>
             <c:forEach var="p" items="${produits}">
                 <tr>
                     <td><c:out value="${p.nom}"/></td>
@@ -67,6 +68,15 @@
                             <input type="hidden" name="produitId" value="${p.id}">
                             <input type="number" name="quantite" value="1" min="1" style="width:60px">
                             <button type="submit">Vendre</button>
+                        </form>
+                    </td>
+                    <td>
+                        <%-- TP 5 : ajout au panier (POST vers /panier, action=ajouter) --%>
+                        <form method="post" action="${ctx}/panier" style="display:inline">
+                            <input type="hidden" name="action" value="ajouter">
+                            <input type="hidden" name="produitId" value="${p.id}">
+                            <input type="number" name="quantite" value="1" min="1" style="width:60px">
+                            <button type="submit">Au panier</button>
                         </form>
                     </td>
                 </tr>

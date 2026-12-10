@@ -5,17 +5,16 @@ import java.util.List;
 import com.example.model.Vente;
 
 /**
- * Contrat d'accès aux ventes.
+ * Contrat d'accès aux ventes (opérations simples, sans commit ni rollback).
  */
 public interface VenteDao {
 
-    /**
-     * Vend une quantité d'un produit : diminue le stock ET enregistre la vente,
-     * les deux réussissent ou échouent ensemble (transaction).
-     * @throws StockInsuffisantException si le stock ne suffit pas
-     */
-    void vendre(long produitId, int quantite);
+    // Insère une vente avec le prix unitaire actuel du produit
+    void enregistrer(long produitId, int quantite);
 
-    /** Bonus : toutes les ventes, de la plus récente à la plus ancienne. */
+    // Nombre de ventes d'un produit (sert à refuser la suppression d'un produit vendu)
+    long compterPourProduit(long produitId);
+
+    // Historique (bonus du TP 4) : de la plus récente à la plus ancienne
     List<Vente> historique();
 }

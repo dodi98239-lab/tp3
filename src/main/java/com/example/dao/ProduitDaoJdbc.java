@@ -4,31 +4,38 @@ import java.sql.Connection;
 import java.sql.PreparedStatement;
 import java.sql.ResultSet;
 import java.sql.SQLException;
-import java.sql.SQLIntegrityConstraintViolationException;
 import java.sql.Statement;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.Map;
 import java.util.Optional;
 
+import javax.sql.DataSource;
+
 import com.example.model.Produit;
 
+import jakarta.annotation.Resource;
+import jakarta.enterprise.context.ApplicationScoped;
+
 /**
- * Implémentation JDBC : les produits sont stockés dans MySQL.
- * Règles : PreparedStatement pour toute valeur, try-with-resources partout,
- * colonnes nommées (pas de SELECT *), chaque SQLException enveloppée.
+ * DAO JDBC des produits, bean CDI créé et injecté par le conteneur.
+ * Les connexions viennent de la DataSource du serveur (JTA) : elles participent
+ * automatiquement à la transaction de l'EJB appelant. Aucun commit / rollback ici.
  */
+@ApplicationScoped
 public class ProduitDaoJdbc implements ProduitDao {
 
     private static final String COLONNES = "id, nom, description, prix, stock";
 
-    // Liste blanche pour le tri : un ? ne peut pas remplacer un nom de colonne,
-    // donc on n'insère dans le SQL QUE des valeurs écrites ici, jamais la saisie.
+    // Liste blanche pour le tri : un ? ne peut pas remplacer un nom de colonne
     private static final Map<String, String> ORDRES = Map.of(
             "nom", "nom",
             "prix", "prix",
             "prix_desc", "prix DESC",
             "stock", "stock");
+
+    @Resource(name = "jdbc/boutique")
+    private DataSource dataSource;
 
     @Override
     public List<Produit> trouverTous() {
@@ -38,11 +45,11 @@ public class ProduitDaoJdbc implements ProduitDao {
     @Override
     public List<Produit> rechercher(String motCle, String tri) {
         String mot = (motCle == null) ? "" : motCle.trim();
-        String ordre = ORDRES.getOrDefault(tri, "nom");   // valeur inconnue => tri par nom
+        String ordre = ORDRES.getOrDefault(tri, "nom");
         String sql = "SELECT " + COLONNES + " FROM produit WHERE nom LIKE ? ORDER BY " + ordre + ", id";
 
         List<Produit> produits = new ArrayList<>();
-        try (Connection cnx = FabriqueConnexion.getConnexion();
+        try (Connection cnx = dataSource.getConnection();
              PreparedStatement ps = cnx.prepareStatement(sql)) {
             ps.setString(1, "%" + mot + "%");
             try (ResultSet rs = ps.executeQuery()) {
@@ -59,7 +66,7 @@ public class ProduitDaoJdbc implements ProduitDao {
     @Override
     public Optional<Produit> trouverParId(long id) {
         String sql = "SELECT " + COLONNES + " FROM produit WHERE id = ?";
-        try (Connection cnx = FabriqueConnexion.getConnexion();
+        try (Connection cnx = dataSource.getConnection();
              PreparedStatement ps = cnx.prepareStatement(sql)) {
             ps.setLong(1, id);
             try (ResultSet rs = ps.executeQuery()) {
@@ -73,15 +80,13 @@ public class ProduitDaoJdbc implements ProduitDao {
     @Override
     public Produit creer(Produit produit) {
         String sql = "INSERT INTO produit (nom, description, prix, stock) VALUES (?, ?, ?, ?)";
-        try (Connection cnx = FabriqueConnexion.getConnexion();
+        try (Connection cnx = dataSource.getConnection();
              PreparedStatement ps = cnx.prepareStatement(sql, Statement.RETURN_GENERATED_KEYS)) {
             ps.setString(1, produit.getNom());
             ps.setString(2, produit.getDescription());
             ps.setBigDecimal(3, produit.getPrix());
             ps.setInt(4, produit.getStock());
             ps.executeUpdate();
-
-            // Récupérer l'id AUTO_INCREMENT généré par MySQL
             try (ResultSet cles = ps.getGeneratedKeys()) {
                 if (cles.next()) {
                     produit.setId(cles.getLong(1));
@@ -96,16 +101,14 @@ public class ProduitDaoJdbc implements ProduitDao {
     @Override
     public void modifier(Produit produit) {
         String sql = "UPDATE produit SET nom = ?, description = ?, prix = ?, stock = ? WHERE id = ?";
-        try (Connection cnx = FabriqueConnexion.getConnexion();
+        try (Connection cnx = dataSource.getConnection();
              PreparedStatement ps = cnx.prepareStatement(sql)) {
             ps.setString(1, produit.getNom());
             ps.setString(2, produit.getDescription());
             ps.setBigDecimal(3, produit.getPrix());
             ps.setInt(4, produit.getStock());
             ps.setLong(5, produit.getId());
-            if (ps.executeUpdate() == 0) {
-                throw new DonneesException("Produit introuvable : id " + produit.getId());
-            }
+            ps.executeUpdate();
         } catch (SQLException e) {
             throw new DonneesException("Erreur lors de la modification du produit", e);
         }
@@ -114,21 +117,30 @@ public class ProduitDaoJdbc implements ProduitDao {
     @Override
     public void supprimer(long id) {
         String sql = "DELETE FROM produit WHERE id = ?";
-        try (Connection cnx = FabriqueConnexion.getConnexion();
+        try (Connection cnx = dataSource.getConnection();
              PreparedStatement ps = cnx.prepareStatement(sql)) {
             ps.setLong(1, id);
             ps.executeUpdate();
         } catch (SQLException e) {
-            // Clé étrangère : le produit apparaît dans la table vente
-            if (e instanceof SQLIntegrityConstraintViolationException
-                    || (e.getSQLState() != null && e.getSQLState().startsWith("23"))) {
-                throw new ContrainteException("Ce produit a déjà été vendu : il ne peut pas être supprimé.", e);
-            }
             throw new DonneesException("Erreur lors de la suppression du produit", e);
         }
     }
 
-    // Transforme la ligne courante du ResultSet en objet Produit
+    @Override
+    public boolean diminuerStock(long id, int quantite) {
+        // "AND stock >= ?" : la mise à jour n'a lieu que si le stock suffit
+        String sql = "UPDATE produit SET stock = stock - ? WHERE id = ? AND stock >= ?";
+        try (Connection cnx = dataSource.getConnection();
+             PreparedStatement ps = cnx.prepareStatement(sql)) {
+            ps.setInt(1, quantite);
+            ps.setLong(2, id);
+            ps.setInt(3, quantite);
+            return ps.executeUpdate() == 1;
+        } catch (SQLException e) {
+            throw new DonneesException("Erreur lors de la mise à jour du stock", e);
+        }
+    }
+
     private Produit versProduit(ResultSet rs) throws SQLException {
         return new Produit(
                 rs.getLong("id"),

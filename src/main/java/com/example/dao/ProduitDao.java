@@ -6,9 +6,8 @@ import java.util.Optional;
 import com.example.model.Produit;
 
 /**
- * Contrat d'accès aux produits.
- * Le contrôleur ne connaît que cette interface : on peut changer
- * l'implémentation (mémoire, JDBC...) sans toucher au contrôleur.
+ * Contrat d'accès aux produits (opérations simples, sans logique métier
+ * ni gestion de transaction : c'est le rôle de la couche service).
  */
 public interface ProduitDao {
 
@@ -26,4 +25,7 @@ public interface ProduitDao {
     void modifier(Produit produit);
 
     void supprimer(long id);
+
+    // TP 5 : diminue le stock ; renvoie false si le stock est insuffisant (rien n'est modifié)
+    boolean diminuerStock(long id, int quantite);
 }

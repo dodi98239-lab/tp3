@@ -3,13 +3,18 @@
          xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance"
          xsi:schemaLocation="https://jakarta.ee/xml/ns/jakartaee https://jakarta.ee/xml/ns/jakartaee/web-app_6_0.xsd"
          version="6.0">
-    <display-name>TP 4</display-name>
+    <display-name>TP 5</display-name>
     <request-character-encoding>UTF-8</request-character-encoding>
     <response-character-encoding>UTF-8</response-character-encoding>
 
-    <!-- Toute DonneesException non traitée affiche cette page (ex. MySQL arrêté) -->
+    <!-- Erreur d'accès aux données (ex. MySQL arrêté).
+         Lancée depuis un EJB, une exception système arrive enveloppée dans une EJBException. -->
     <error-page>
         <exception-type>com.example.dao.DonneesException</exception-type>
+        <location>/WEB-INF/views/erreur-bd.jsp</location>
+    </error-page>
+    <error-page>
+        <exception-type>jakarta.ejb.EJBException</exception-type>
         <location>/WEB-INF/views/erreur-bd.jsp</location>
     </error-page>
 </web-app>

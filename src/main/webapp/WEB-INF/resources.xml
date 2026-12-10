@@ -1,0 +1,12 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!-- DataSource gérée par TomEE (format TomEE). JtaManaged = true :
+     les connexions participent aux transactions du conteneur (JTA). -->
+<resources>
+    <Resource id="jdbc/boutique" type="javax.sql.DataSource">
+        JdbcDriver = com.mysql.cj.jdbc.Driver
+        JdbcUrl = jdbc:mysql://localhost:3306/boutique
+        UserName = boutique
+        Password = boutique
+        JtaManaged = true
+    </Resource>
+</resources>
