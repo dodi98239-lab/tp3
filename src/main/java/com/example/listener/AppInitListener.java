@@ -1,6 +1,6 @@
 package com.example.listener;
 
-import com.example.dao.ProduitDaoMemoire;
+import com.example.dao.ProduitDaoJdbc;
 
 import jakarta.servlet.ServletContextEvent;
 import jakarta.servlet.ServletContextListener;
@@ -13,6 +13,6 @@ public class AppInitListener implements ServletContextListener {
     public void contextInitialized(ServletContextEvent sce) {
         // Un seul DAO pour toute l'application, créé au démarrage.
         // Partie 3 : seule cette ligne changera (ProduitDaoJdbc à la place de ProduitDaoMemoire).
-        sce.getServletContext().setAttribute("produitDao", new ProduitDaoMemoire());
+        sce.getServletContext().setAttribute("produitDao", new ProduitDaoJdbc());
     }
 }

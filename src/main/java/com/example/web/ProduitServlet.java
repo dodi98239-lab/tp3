@@ -5,6 +5,7 @@ import java.math.BigDecimal;
 import java.util.LinkedHashMap;
 import java.util.Map;
 
+import com.example.dao.ContrainteException;
 import com.example.dao.ProduitDao;
 import com.example.model.Produit;
 
@@ -78,8 +79,14 @@ public class ProduitServlet extends HttpServlet {
             resp.sendError(HttpServletResponse.SC_NOT_FOUND);
             return;
         }
-        dao.supprimer(produit.getId());
-        req.getSession().setAttribute("flash", "Produit « " + produit.getNom() + " » supprimé.");
+        try {
+            dao.supprimer(produit.getId());
+            req.getSession().setAttribute("flash", "Produit « " + produit.getNom() + " » supprimé.");
+        } catch (ContrainteException e) {
+            // Produit déjà vendu (clé étrangère) : message clair au lieu d'une page d'exception
+            req.getSession().setAttribute("flash",
+                    "Impossible de supprimer « " + produit.getNom() + " » : ce produit a déjà été vendu.");
+        }
         resp.sendRedirect(req.getContextPath() + "/produits");
     }
 
