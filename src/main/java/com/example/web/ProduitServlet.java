@@ -84,7 +84,7 @@ public class ProduitServlet extends HttpServlet {
             req.getSession().setAttribute("flash", "Produit « " + produit.getNom() + " » supprimé.");
         } catch (ContrainteException e) {
             // Produit déjà vendu (clé étrangère) : message clair au lieu d'une page d'exception
-            req.getSession().setAttribute("flash",
+            req.getSession().setAttribute("flashErreur",
                     "Impossible de supprimer « " + produit.getNom() + " » : ce produit a déjà été vendu.");
         }
         resp.sendRedirect(req.getContextPath() + "/produits");

@@ -18,6 +18,12 @@
         <c:remove var="flash" scope="session"/>
     </c:if>
 
+    <%-- Message d'erreur flash (stock insuffisant, produit déjà vendu...) --%>
+    <c:if test="${not empty sessionScope.flashErreur}">
+        <p style="color:red"><c:out value="${sessionScope.flashErreur}"/></p>
+        <c:remove var="flashErreur" scope="session"/>
+    </c:if>
+
     <p><a href="${ctx}/produits?action=new">Ajouter un produit</a></p>
 
     <%-- Recherche par nom + tri (GET : l'URL peut être rechargée ou partagée) --%>
@@ -39,7 +45,7 @@
 
     <c:if test="${not empty produits}">
         <table border="1" cellpadding="5">
-            <tr><th>Nom</th><th>Description</th><th>Prix</th><th>Stock</th><th>Actions</th></tr>
+            <tr><th>Nom</th><th>Description</th><th>Prix</th><th>Stock</th><th>Actions</th><th>Vendre</th></tr>
             <c:forEach var="p" items="${produits}">
                 <tr>
                     <td><c:out value="${p.nom}"/></td>
@@ -52,6 +58,14 @@
                               onsubmit="return confirm('Supprimer ce produit ?');">
                             <input type="hidden" name="id" value="${p.id}">
                             <button type="submit">Supprimer</button>
+                        </form>
+                    </td>
+                    <td>
+                        <%-- Partie 4 : vente (POST vers /ventes) --%>
+                        <form method="post" action="${ctx}/ventes" style="display:inline">
+                            <input type="hidden" name="produitId" value="${p.id}">
+                            <input type="number" name="quantite" value="1" min="1" style="width:60px">
+                            <button type="submit">Vendre</button>
                         </form>
                     </td>
                 </tr>
