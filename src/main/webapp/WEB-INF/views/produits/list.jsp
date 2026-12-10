@@ -24,7 +24,8 @@
         <c:remove var="flashErreur" scope="session"/>
     </c:if>
 
-    <p><a href="${ctx}/produits?action=new">Ajouter un produit</a></p>
+    <p><a href="${ctx}/produits?action=new">Ajouter un produit</a>
+       | <a href="${ctx}/ventes">Historique des ventes</a></p>
 
     <%-- Recherche par nom + tri (GET : l'URL peut être rechargée ou partagée) --%>
     <form method="get" action="${ctx}/produits">

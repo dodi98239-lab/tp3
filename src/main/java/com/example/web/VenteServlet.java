@@ -26,6 +26,14 @@ public class VenteServlet extends HttpServlet {
         venteDao = (VenteDao) getServletContext().getAttribute("venteDao");
     }
 
+    // Bonus : GET /ventes affiche l'historique des ventes
+    @Override
+    protected void doGet(HttpServletRequest req, HttpServletResponse resp)
+            throws ServletException, IOException {
+        req.setAttribute("ventes", venteDao.historique());
+        req.getRequestDispatcher("/WEB-INF/views/ventes/list.jsp").forward(req, resp);
+    }
+
     @Override
     protected void doPost(HttpServletRequest req, HttpServletResponse resp)
             throws ServletException, IOException {
